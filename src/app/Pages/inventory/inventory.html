@@ -1,0 +1,213 @@
+<div class="container mt-4">
+    <!-- Header -->
+    <div class="row mt-3">
+      <h2>Inventory Management</h2>
+      <hr>
+    </div>
+  
+    <!-- Loading & Error Messages -->
+    <div *ngIf="loading" class="alert alert-info">
+      <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+      Loading inventory data...
+    </div>
+  
+    <div *ngIf="error" class="alert alert-danger">
+      {{ error }}
+    </div>
+  
+    <div *ngIf="successMessage" class="alert alert-success">
+      {{ successMessage }}
+    </div>
+  
+    <!-- Add/Edit Form -->
+    <form [formGroup]="inventoryForm" (ngSubmit)="onSubmit()">
+      <div class="row mx-5">
+        <!-- Product ID (Readonly for edit mode) -->
+        <div class="col">
+          <label for="productId" class="form-label">Product ID</label>
+          <input 
+            type="text" 
+            class="form-control" 
+            id="productId"
+            formControlName="productID"
+            placeholder="Enter productID" 
+            min="0"
+            [readonly]="isEditMode"
+            [class.is-invalid]="inventoryForm.get('productID')?.invalid && inventoryForm.get('productID')?.touched">
+            <div *ngIf="inventoryForm.get('productID')?.invalid && inventoryForm.get('productID')?.touched" class="invalid-feedback">
+              Product ID is required and must be a non-negative number</div>
+          
+        </div>
+  
+        <!-- Product Name -->
+        <div class="col">
+          <label for="productName" class="form-label">Product Name *</label>
+          <input 
+            type="text" 
+            class="form-control" 
+            id="productName"
+            formControlName="productName"
+            placeholder="Enter product name"
+            [class.is-invalid]="inventoryForm.get('productName')?.invalid && inventoryForm.get('productName')?.touched">
+          <div *ngIf="inventoryForm.get('productName')?.invalid && inventoryForm.get('productName')?.touched" class="invalid-feedback">
+            Product name is required
+          </div>
+        </div>
+  
+        <!-- Stock Available -->
+        <div class="col">
+          <label for="stockAvailable" class="form-label">Stock Available *</label>
+          <input 
+            type="number" 
+            class="form-control" 
+            id="stockAvailable"
+            formControlName="stockAvailable"
+            placeholder="Enter stock quantity"
+            min="0"
+            [class.is-invalid]="inventoryForm.get('stockAvailable')?.invalid && inventoryForm.get('stockAvailable')?.touched">
+          <div *ngIf="inventoryForm.get('stockAvailable')?.invalid && inventoryForm.get('stockAvailable')?.touched" class="invalid-feedback">
+            Valid stock quantity is required (min: 0)
+          </div>
+        </div>
+  
+        <!-- Reorder Stock -->
+        <div class="col">
+          <label for="reorderStock" class="form-label">Reorder Stock *</label>
+          <input 
+            type="number" 
+            class="form-control" 
+            id="reorderStock"
+            formControlName="reorderStock"
+            placeholder="Enter reorder level"
+            min="0"
+            [class.is-invalid]="inventoryForm.get('reorderStock')?.invalid && inventoryForm.get('reorderStock')?.touched">
+          <div *ngIf="inventoryForm.get('reorderStock')?.invalid && inventoryForm.get('reorderStock')?.touched" class="invalid-feedback">
+            Valid reorder level is required (min: 0)
+          </div>
+        </div>
+      </div>
+  
+      <!-- Form Buttons -->
+      <div class="row mt-4 mx-5">
+        <div class="col">
+          <button 
+            type="submit" 
+            class="btn btn-success me-2"
+            [disabled]="inventoryForm.invalid || isSubmitting">
+            <span *ngIf="isSubmitting" class="spinner-border spinner-border-sm me-2"></span>
+            {{ isEditMode ? 'Update Product' : 'Add Product' }}
+          </button>
+          
+          <button 
+            type="button" 
+            class="btn btn-secondary"
+            (click)="resetForm()"
+            [disabled]="isSubmitting">
+            {{ isEditMode ? 'Cancel Edit' : 'Reset Form' }}
+          </button>
+        </div>
+      </div>
+    </form>
+  
+    <!-- Inventory List -->
+    <div class="mt-5 mx-3">
+      <h3>Inventory Details</h3>
+      <p *ngIf="items.length === 0 && !loading" class="text-muted">No inventory items found. Add your first product!</p>
+    </div>
+  
+    <div class="row mt-3 mx-5">
+      <div class="col">
+        <table class="table table-striped table-hover">
+          <thead class="table-dark">
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Product ID</th>
+              <th scope="col">Product Name</th>
+              <th scope="col">Stock Available</th>
+              <th scope="col">Reorder Stock</th>
+              <th scope="col">Stock Status</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let item of items; let i = index">
+              <td>{{ i + 1 }}</td>
+              <td>{{ item.productID }}</td>
+              <td>{{ item.productName }}</td>
+              <td [class.text-danger]="item.stockAvailable < item.reorderStock">
+                {{ item.stockAvailable }}
+                <span *ngIf="item.stockAvailable < item.reorderStock" class="badge bg-warning ms-2">Low Stock!</span>
+              </td>
+              <td>{{ item.reorderStock }}</td>
+              <td>
+                <span *ngIf="item.stockAvailable >= item.reorderStock" class="badge bg-success">In Stock</span>
+                <span *ngIf="item.stockAvailable < item.reorderStock" class="badge bg-danger">Reorder Needed</span>
+              </td>
+              <td>
+                <button 
+                  type="button" 
+                  class="btn btn-sm btn-primary me-2"
+                  (click)="editItem(item)">
+                  Edit
+                </button>
+                
+                <button 
+                  type="button" 
+                  class="btn btn-sm btn-danger"
+                  (click)="deleteItem(item.productID, item.productName)">
+                  Delete
+                </button>
+  
+                <!-- Quick Actions -->
+                <div class="btn-group mt-1" role="group">
+                  <button 
+                    type="button" 
+                    class="btn btn-sm btn-outline-success"
+                    (click)="adjustStock(item.productID, 10)"
+                    title="Add 10 to stock">
+                    +10
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn btn-sm btn-outline-warning"
+                    (click)="adjustStock(item.productID, -10)"
+                    title="Remove 10 from stock"
+                    [disabled]="item.stockAvailable < 10">
+                    -10
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  
+    <!-- Statistics -->
+    <div class="row mt-4 mx-5" *ngIf="items.length > 0">
+      <div class="col-md-3">
+        <div class="card text-white bg-primary mb-3">
+          <div class="card-body">
+            <h5 class="card-title">Total Products</h5>
+            <h2 class="card-text">{{ items.length }}</h2>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-warning mb-3">
+          <div class="card-body">
+            <h5 class="card-title">Low Stock Items</h5>
+            <h2 class="card-text">{{ getLowStockCount() }}</h2>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card text-white bg-success mb-3">
+          <div class="card-body">
+            <h5 class="card-title">Total Stock</h5>
+            <h2 class="card-text">{{ getTotalStock() }}</h2>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
